@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Smart Grammar Helper</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <style>
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #f2f2f7;
+    }
+
+    .app {
+      max-width: 500px;
+      margin: auto;
+      padding: 15px;
+    }
+
+    h2 {
+      text-align: center;
+    }
+
+    .card {
+      background: white;
+      border-radius: 16px;
+      padding: 15px;
+      margin-bottom: 15px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.05);
+    }
+
+    textarea {
+      width: 100%;
+      height: 120px;
+      border-radius: 12px;
+      border: 1px solid #ccc;
+      padding: 10px;
+      font-size: 16px;
+    }
+
+    button {
+      width: 100%;
+      padding: 14px;
+      border: none;
+      border-radius: 12px;
+      background: #007AFF;
+      color: white;
+      font-size: 16px;
+      margin-top: 10px;
+    }
+
+    .choice {
+      padding: 10px;
+      border-radius: 10px;
+      margin: 5px 0;
+    }
+
+    .correct {
+      background: #d4f8d4;
+      color: green;
+      font-weight: bold;
+    }
+
+    .wrong {
+      background: #ffe0e0;
+      color: red;
+    }
+
+    .label {
+      font-weight: bold;
+      margin-top: 5px;
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="app">
+  <h2>Smart Grammar Helper</h2>
+
+  <div class="card">
+    <textarea id="input" placeholder="Example:
+She ___ to school go goes going went"></textarea>
+    <button onclick="analyzeText()">Analyze</button>
+  </div>
+
+  <div id="output"></div>
+</div>
+
+<script>
+
+// Detect answer choices
+function detectChoices(sentence) {
+  let words = sentence.replace(/[.,!?]/g,"").split(" ");
+  let index = words.indexOf("___");
+
+  if (index === -1) return words.slice(-4);
+  return [...new Set(words.slice(index + 1))];
+}
+
+// NEW smarter scoring engine
+function evaluateSentence(sentence, choice) {
+  let test = sentence.replace("___", choice);
+  let score = 0;
+
+  // GOOD grammar patterns
+  const goodPatterns = [
+    /he goes/, /she goes/, /it goes/,
+    /they are/, /we are/, /you are/,
+    /is going/, /are going/, /was going/, /were going/,
+    /he is/, /she is/, /it is/,
+    /they were/, /we were/
+  ];
+
+  // BAD grammar patterns
+  const badPatterns = [
+    /he go\b/, /she go\b/, /it go\b/,
+    /they is\b/, /we is\b/,
+    /is are/, /are is/,
+    /he are/, /she are/, /it are/
+  ];
+
+  goodPatterns.forEach(p => {
+    if (p.test(test)) score += 3;
+  });
+
+  badPatterns.forEach(p => {
+    if (p.test(test)) score -= 3;
+  });
+
+  // Tense clues
+  if (/yesterday|last|ago/.test(test)) {
+    if (/ed\b/.test(choice) || ["was","were","went","did"].includes(choice)) {
+      score += 2;
+    } else {
+      score -= 1;
+    }
+  }
+
+  if (/now|today|currently/.test(test)) {
+    if (["is","are"].includes(choice)) score += 2;
+  }
+
+  // Continuous tense logic
+  if (/___ going/.test(sentence)) {
+    if (["is","are","was","were"].includes(choice)) score += 2;
+  }
+
+  // Penalize weird sentence structure
+  if (test.split(" ").length < 3) score -= 1;
+
+  return score;
+}
+
+// Main function
+function analyzeText() {
+  let text = document.getElementById("input").value;
+  let sentences = text.match(/[^.!?]+[.!?]?/g) || [text];
+
+  let html = "";
+
+  sentences.forEach(sentence => {
+    let choices = detectChoices(sentence);
+    if (choices.length < 2) return;
+
+    let results = choices.map(choice => ({
+      choice,
+      score: evaluateSentence(sentence, choice)
+    }));
+
+    results.sort((a,b) => b.score - a.score);
+    let best = results[0].choice;
+
+    html += `<div class="card">`;
+    html += `<div class="label">Sentence</div>${sentence}<br><br>`;
+    html += `<div class="label">Choices</div>`;
+
+    results.forEach(r => {
+      if (r.choice === best) {
+        html += `<div class="choice correct">✔ ${r.choice}</div>`;
+      } else {
+        html += `<div class="choice wrong">✖ ${r.choice}</div>`;
+      }
+    });
+
+    html += `</div>`;
+  });
+
+  document.getElementById("output").innerHTML = html;
+}
+
+</script>
+
+</body>
+</html>
